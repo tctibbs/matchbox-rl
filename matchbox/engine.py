@@ -51,7 +51,7 @@ class Engine:
         bead = box.pick()
 
         if bead is None:
-            raise RuntimeError("Resign: matchbox is empty")
+            raise RuntimeError("Matchbox is empty")
 
         self.history.append((state_id, bead))
         return bead.action
