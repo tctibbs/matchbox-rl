@@ -79,3 +79,4 @@ dmypy.json
 
 # Ruff
 .ruff_cache/
+uv.lock

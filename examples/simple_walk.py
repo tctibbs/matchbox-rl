@@ -126,17 +126,17 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
     return "lose"
 
 
-def render_grid():
-    """Render the grid with colors."""
+def get_grid_lines():
+    """Get grid lines with colors."""
     RESET = "\033[0m"
     RED = "\033[91m"
     GREEN = "\033[92m"
     YELLOW = "\033[93m"
     GRAY = "\033[90m"
 
-    print("Grid World:")
+    lines = []
     for row in GRID:
-        line = "  "
+        line = ""
         for cell in row:
             if cell == "X":
                 line += f"{RED}█{RESET}"
@@ -146,8 +146,8 @@ def render_grid():
                 line += f"{YELLOW}★{RESET}"
             else:
                 line += f"{GRAY}·{RESET}"
-        print(line)
-    print()
+        lines.append(line)
+    return lines
 
 
 def main():
@@ -170,14 +170,12 @@ def main():
 
     engine = Engine(beads=beads, config=config)
 
-    # Print the colored grid
-    render_grid()
-
     # Training phase with fixed checkpoints
-    print("Training the agent...")
+    print("Training...", end="", flush=True)
     wins = 0
-    checkpoints = [1000, 2500, 5000, 10000]
+    checkpoints = [500, 1000, 5000, 10000]
     episodes = checkpoints[-1]
+    results = []
 
     for i in range(episodes):
         result = play_game(engine)
@@ -185,25 +183,60 @@ def main():
             wins += 1
 
         if (i + 1) in checkpoints:
-            print(f"  Episode {i + 1:>5}: Win rate = {wins / (i + 1) * 100:.1f}%")
+            results.append(f"{i + 1:>6,}: {wins / (i + 1) * 100:>2.0f}%")
 
-    print(f"\nFinal win rate: {wins / episodes * 100:.1f}%")
+    print(" done!\n")
 
-    # Show what the agent learned at key positions
-    print("\n" + "=" * 50)
-    print("LEARNED POLICIES")
-    print("=" * 50)
+    # Print grid and training results side by side
+    grid_lines = get_grid_lines()
+    right_col = ["Training:"] + results + [""]
+
+    for i, grid_line in enumerate(grid_lines):
+        right = right_col[i] if i < len(right_col) else ""
+        print(f"  {grid_line}    {right}")
+
+    # Show compact summary
+    print("\nLearned Policies:")
 
     key_states = [
-        (START, "Start (avoids obstacle above)"),
-        ((2, 4), "Below treasure (learned: go UP!)"),
+        (START, "Start"),
+        ((2, 4), "Below treasure"),
     ]
+
+    CYAN = "\033[96m"
+    MAGENTA = "\033[95m"
+    RED = "\033[91m"
+    GREEN = "\033[92m"
+    RESET = "\033[0m"
+    BOLD = "\033[1m"
+
+    arrows = {
+        "UP": f"{CYAN}↑{RESET}",
+        "DOWN": f"{MAGENTA}↓{RESET}",
+        "LEFT": f"{RED}←{RESET}",
+        "RIGHT": f"{GREEN}→{RESET}",
+    }
 
     for pos, label in key_states:
         state_id = f"{pos[0]},{pos[1]}"
         if state_id in engine.boxes:
-            print(f"\n{label}:")
-            print(engine.render_box(state_id))
+            policy = engine.get_policy(state_id)
+            total = sum(policy.values())
+
+            parts = []
+            for action in ["UP", "DOWN", "LEFT", "RIGHT"]:
+                count = policy.get(action, 0)
+                pct = int(count / total * 100) if total > 0 else 0
+                if pct > 50:
+                    parts.append(f"{BOLD}{arrows[action]}{pct}%{RESET}")
+                else:
+                    parts.append(f"{arrows[action]}{pct}%")
+
+            print(f"  {label + ':':<18} {' '.join(parts)}")
+
+    # Show full histogram for the key learned position
+    print("\nBelow Treasure Matchbox:")
+    print(engine.render_box("2,4"))
 
 
 if __name__ == "__main__":

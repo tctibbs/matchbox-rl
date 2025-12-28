@@ -37,8 +37,8 @@ class Bead:
         return self.name
 
     def render_bar(self, count: int, colored: bool = True) -> str:
-        """Return a bar (e.g., "████") of the bead's color."""
-        block = "█" * count
+        """Return a bar of beads (e.g., "●●●●") in the bead's color."""
+        block = "●" * count
         if colored:
             return f"{self._ansi}{block}{colors.RESET}"
         return block

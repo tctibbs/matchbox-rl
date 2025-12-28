@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
-"""Tic-Tac-Toe training example using matchbox learning.
+"""MENACE Tic-Tac-Toe - A recreation of Donald Michie's 1961 experiment.
 
-This example trains a matchbox agent (O) to play against a random opponent (X).
-Over time, O learns to win more frequently despite going second.
+MENACE (Machine Educable Noughts And Crosses Engine) was a mechanical
+computer made of 304 matchboxes and colored beads that learned to play
+tic-tac-toe through reinforcement learning.
+
+This example trains a MENACE-style agent (O) against a random opponent (X).
+Original rules: +3 beads for win, +1 for draw, -1 for loss (confiscate bead).
 """
 import random
 import sys
@@ -88,11 +92,11 @@ def create_agent() -> Engine:
     ]
 
     config = LearningConfig(
-        initial_beads=10,
-        max_beads=30,
-        win_reward=3,
-        draw_reward=1,
-        lose_punishment=2,
+        initial_beads=4,      # Michie's original
+        max_beads=100,
+        win_reward=3,         # Original: add 3 beads
+        draw_reward=1,        # Original: add 1 bead
+        lose_punishment=1,    # Original: confiscate played bead
     )
 
     return Engine(beads=beads, config=config)
@@ -123,14 +127,14 @@ def play_game(agent_o: Engine, training: bool = True) -> str:
                 try:
                     action = agent_o.get_move(state)
                 except RuntimeError:
-                    # Matchbox empty - pick randomly
-                    action = random.choice(game.empty_cells())
-                    break
+                    # Matchbox empty - Loss for O (MENACE resigns)
+                    agent_o.clear_history()
+                    return "X"
                 if action in game.empty_cells():
                     break
                 # Invalid move - remove beads and try again
                 bead = [b for b in agent_o.available_beads if b.action == action][0]
-                agent_o.boxes[state].update(bead, -10, agent_o.config.max_beads)
+                agent_o.boxes[state].update(bead, -1, agent_o.config.max_beads)
                 agent_o.history.pop()
 
         game.make_move(action)
@@ -154,43 +158,53 @@ def play_game(agent_o: Engine, training: bool = True) -> str:
 
 
 def main():
-    print("Training Tic-Tac-Toe: Random X vs Learning O")
-    print("=" * 50)
-
     agent_o = create_agent()
 
     # Training phase
-    episodes = 10000
+    print("Training...", end="", flush=True)
+    checkpoints = [10, 100, 1000, 10000, 100000]
+    episodes = checkpoints[-1]
     results = {"X": 0, "O": 0, "draw": 0}
+    progress = []
 
     for i in range(episodes):
         winner = play_game(agent_o)
         results[winner] += 1
 
-        if (i + 1) % 2000 == 0:
-            print(f"Episode {i + 1}:")
-            print(f"  X wins: {results['X']} ({results['X'] / (i + 1) * 100:.1f}%)")
-            print(f"  O wins: {results['O']} ({results['O'] / (i + 1) * 100:.1f}%)")
-            print(f"  Draws:  {results['draw']} ({results['draw'] / (i + 1) * 100:.1f}%)")
+        if (i + 1) in checkpoints:
+            n = i + 1
+            x_pct = results["X"] / n * 100
+            o_pct = results["O"] / n * 100
+            d_pct = results["draw"] / n * 100
+            progress.append(f"{n:>9,}: X{x_pct:.0f}% O{o_pct:.0f}% D{d_pct:.0f}%")
 
-    print("\n" + "=" * 50)
-    print("FINAL RESULTS")
-    print("=" * 50)
-    print(f"X wins: {results['X']} ({results['X'] / episodes * 100:.1f}%)")
-    print(f"O wins: {results['O']} ({results['O'] / episodes * 100:.1f}%)")
-    print(f"Draws:  {results['draw']} ({results['draw'] / episodes * 100:.1f}%)")
+    print(" done!\n")
 
-    # Show learned policy for a state after X plays center
-    print("\n" + "=" * 50)
-    print("AGENT O - RESPONSE TO X IN CENTER")
-    print("=" * 50)
-    center_state = "    X    "
-    if center_state in agent_o.boxes:
-        print(agent_o.render_box(center_state))
+    # Print board positions and training results side by side
+    print("MENACE: Random X vs Learning O\n")
+
+    board_lines = [
+        "Board positions:",
+        "  0 | 1 | 2",
+        "  ---------",
+        "  3 | 4 | 5",
+        "  ---------",
+        "  6 | 7 | 8",
+    ]
+
+    right_col = ["Training:"] + progress
+
+    for i, left in enumerate(board_lines):
+        right = right_col[i] if i < len(right_col) else ""
+        print(f"  {left:<16}  {right}")
+
+    # Show learned policy for X plays position 0
+    print("\nX plays 0, MENACE responds:")
+    corner_state = "X        "
+    if corner_state in agent_o.boxes:
+        print(agent_o.render_box(corner_state))
     else:
-        print("No matchbox for this state")
-
-    # O should learn to favor corners (0, 2, 6, 8) as optimal response
+        print("(matchbox depleted)")
 
 
 if __name__ == "__main__":

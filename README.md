@@ -2,27 +2,23 @@
 
 **A Tangible Reinforcement Learning Engine for Python.**
 
-**Matchbox-RL** is a visualization-first AI library based on **Donald Michie's 1961 MENACE** (Machine Educatable Noughts And Crosses Engine).
+**Matchbox-RL** is a visualization-first AI library based on [Donald Michie's 1961 MENACE](https://en.wikipedia.org/wiki/Matchbox_Educable_Noughts_and_Crosses_Engine) (Machine Educatable Noughts And Crosses Engine).
 
 It implements tabular Q-Learning using Michie's original physical metaphor: **Matchboxes** represent States, and **Colored Beads** represent Actions. This approach makes the probability distributions of the agent tangible, inspectable, and easy to visualize.
 
 **Ideal for:**
 
 * **Education:** Demonstrating Reinforcement Learning concepts with concrete examples.
-* **Visualization:** Debugging agents by inspecting their internal state in the terminal.
 * **Discrete Games:** Tic-Tac-Toe, Nim, Hexapawn, Grid Worlds.
-
----
+* **Visualization:** Visualize the internal states of basic RL applications.
 
 ## Key Features
 
 * **Physical Metaphor:** Operates on `Matchbox`, `Bead`, and `pick()` logic to simulate the probabilistic selection of actions.
 * **Inspectable State:** Built-in `render()` method prints color-coded bead histograms to the terminal, visualizing the agent's confidence.
 * **Smart Colors:** Supports standard names (`"red"`) and **Hex Codes** (`"#FF00AA"`) for TrueColor terminal visualization.
-* **Highly Configurable:** Tweak the learning dynamics (reward values, decay, initial bead counts) via `LearningConfig`.
+* **Configurable Learning:** Adjust initial bead counts, max beads, and reward/punishment values via `LearningConfig`.
 * **Zero Dependencies:** Pure Python. Runs anywhere.
-
----
 
 ## Installation
 
@@ -30,95 +26,83 @@ It implements tabular Q-Learning using Michie's original physical metaphor: **Ma
 pip install matchbox-rl
 ```
 
----
-
 ## Quick Start
 
-### 1. Create your Beads
+### 1. Define your Actions as Beads
 
-Map physical beads to the actions your game understands. You can use standard color names or Hex codes.
+Each bead represents an action the agent can take. For Tic-Tac-Toe, each position (0-8) is a possible move.
 
 ```python
-from matchbox import Engine, Bead
+from matchbox import Engine, Bead, LearningConfig
 
-# The 'action' can be a string, tuple, object, or function
-loadout = [
-    Bead(name="Attack", action="ATK", color="red"),
-    Bead(name="Defend", action="DEF", color="blue"),
-    Bead(name="Magic",  action="MAG", color="#8A2BE2")  # Hex support!
+# Define the 9 board positions as beads
+beads = [
+    Bead(name="Cell0", action=0, color="red"),
+    Bead(name="Cell1", action=1, color="blue"),
+    Bead(name="Cell2", action=2, color="green"),
+    # ... cells 3-8
 ]
 ```
 
-### 2. Initialize the Engine
+### 2. Create the Engine
 
 ```python
-# Load the machine with the beads
-brain = Engine(beads=loadout)
+# Initialize with Michie's original MENACE settings
+config = LearningConfig(
+    initial_beads=4,      # Michie's original
+    win_reward=3,         # +3 beads on win
+    draw_reward=1,        # +1 bead on draw
+    lose_punishment=1,    # -1 bead on loss
+)
 
-# The agent encounters a state (e.g., a string ID for "Low Health")
-state_id = "enemy_has_low_hp"
+engine = Engine(beads=beads, config=config)
 ```
 
-### 3. Play & Train
+### 3. Play and Train
 
 ```python
-# 1. Ask the engine for a move (it picks a bead based on probability)
-move = brain.get_move(state_id)
-print(f"Agent chose: {move}")
-# Output: "Agent chose: ATK"
+# X plays corner (position 0), what should O play?
+state_id = "X        "  # Board state as string
 
-# ... Your game logic executes the move ...
-# ... Let's assume the agent WON ...
+action = engine.get_move(state_id)
+print(f"Agent chose: {action}")  # e.g., "Agent chose: 4" (center)
 
-# 2. Reinforce the behavior
-brain.train(result='win')
+# After the game ends, reinforce the behavior
+engine.train(result='win')   # +3 beads
+engine.train(result='draw')  # +1 bead
+engine.train(result='lose')  # -1 bead (confiscate)
 ```
 
----
+## Visualizing the Agent
 
-## Visualizing the "Brain"
-
-Matchbox-RL allows you to view the agent's learned policy as a physical collection of beads, rather than a matrix of values.
+Matchbox-RL lets you view the learned policy as a physical collection of beads.
 
 ```python
-# Inspect a specific state after training
-box = brain.boxes["enemy_has_low_hp"]
-print(box.render())
+# After 100,000 games of training:
+print(engine.render_box("X        "))
 ```
 
-**Terminal Output:**
+**Example:**
 
-```text
-Matchbox ID: enemy_has_low_hp
-----------------------------------------
- Attack          | ██████████ (10) 71.4%
- Magic           | ███ (3) 21.4%
- Defend          | █ (1) 7.1%
-```
-
-*(Note: In your terminal, these bars will be rendered in Red, Violet, and Blue respectively.)*
-
----
+![MENACE Tic-Tac-Toe](assets/menace_tictactoe.png)
 
 ## Configuration
 
-You can adjust the reinforcement schedule by passing a `LearningConfig` object.
+Adjust the reinforcement schedule by passing a `LearningConfig` object.
 
 ```python
 from matchbox import LearningConfig
 
 config = LearningConfig(
-    initial_beads=4,      # How many beads of each color to start with
-    max_beads=20,         # Maximum beads per action
-    win_reward=3,         # Beads added for a WIN
-    draw_reward=0,        # Beads added for a DRAW
-    lose_punishment=1     # Beads removed for a LOSS
+    initial_beads=4,      # Starting beads per action
+    max_beads=20,         # Cap on beads per action
+    win_reward=3,         # Beads added on WIN
+    draw_reward=0,        # Beads added on DRAW
+    lose_punishment=1     # Beads removed on LOSS
 )
 
-brain = Engine(beads=loadout, config=config)
+engine = Engine(beads=beads, config=config)
 ```
-
----
 
 ## The History
 
@@ -128,21 +112,17 @@ He called it **MENACE** (Machine Educatable Noughts And Crosses Engine). He phys
 
 **Matchbox-RL** is a faithful software recreation of that physical mechanism.
 
----
-
 ## Examples
 
 See the `examples/` directory:
 
-- **`simple_walk.py`** - 1D Treasure Walk game demonstrating basic learning
-- **`tic_tac_toe.py`** - Two agents learning to play Tic-Tac-Toe
+- **`simple_walk.py`** - 2D Grid World with walls and treasure
+- **`tic_tac_toe.py`** - Learning agent vs random opponent
 
 ```bash
 python examples/simple_walk.py
 python examples/tic_tac_toe.py
 ```
-
----
 
 ## License
 
