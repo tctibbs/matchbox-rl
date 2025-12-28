@@ -66,13 +66,12 @@ def is_wall(pos: tuple[int, int]) -> bool:
 def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str:
     """Play one episode of the grid world game.
 
-    Args:
-        engine: The matchbox learning engine.
-        training: Whether to update the engine after the game.
-        max_steps: Maximum steps before timeout (lose).
+    Uses step-by-step training:
+    - Each surviving move gets step_reward (+1)
+    - The winning move gets win_reward (+10) bonus
+    - Fatal moves get lose_punishment (-3)
 
-    Returns:
-        The game result: 'win' or 'lose'.
+    This teaches the agent that shorter paths are better.
     """
     pos = START
     steps = 0
@@ -84,33 +83,45 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
         except RuntimeError:
             # Matchbox empty - pick randomly
             action = random.choice(list(MOVES.keys()))
+            engine.clear_history()
+            delta = MOVES[action]
+            new_pos = (pos[0] + delta[0], pos[1] + delta[1])
+            if is_wall(new_pos):
+                return "lose"
+            pos = new_pos
+            steps += 1
+            if pos == TREASURE:
+                return "win"
+            continue
 
         # Calculate new position
         delta = MOVES[action]
         new_pos = (pos[0] + delta[0], pos[1] + delta[1])
 
-        # Check if hit wall (death) - only punish the fatal move
+        # Check if hit wall (death) - punish only the fatal move
         if is_wall(new_pos):
             if training:
-                # Only punish the last move, not the whole path
-                if engine.history:
-                    state_id, bead = engine.history[-1]
-                    engine.boxes[state_id].update(bead, -engine.config.lose_punishment, engine.config.max_beads)
+                engine.train("lose")
+            else:
                 engine.clear_history()
             return "lose"
 
         pos = new_pos
         steps += 1
 
-        # Check if reached treasure (win) - reward ALL moves in episode
+        # Check if reached treasure - big bonus for winning move!
         if pos == TREASURE:
             if training:
-                engine.train("win")  # Reward all moves that led to victory
+                engine.train("win")  # Big reward for the winning move
             else:
                 engine.clear_history()
             return "win"
 
-    # Timeout - just clear history, don't punish
+        # Survived this step - small reward, then continue
+        if training:
+            engine.train("step")
+
+    # Timeout
     engine.clear_history()
     return "lose"
 
@@ -149,11 +160,13 @@ def main():
     ]
 
     # Configure learning parameters
+    # Only reward winning move, punish fatal move
     config = LearningConfig(
-        initial_beads=10,
+        initial_beads=3,
         max_beads=50,
-        win_reward=10,     # Strong reward for winning path
-        lose_punishment=3,  # Punish fatal move only
+        win_reward=5,       # Only winning move gets reward
+        lose_punishment=3,  # Punish fatal move
+        step_reward=0,      # No reward for just surviving
     )
 
     engine = Engine(beads=beads, config=config)
