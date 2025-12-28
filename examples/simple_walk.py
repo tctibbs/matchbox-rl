@@ -160,13 +160,12 @@ def main():
     ]
 
     # Configure learning parameters
-    # Only reward winning move, punish fatal move
     config = LearningConfig(
-        initial_beads=3,
+        initial_beads=8,    # Start with more randomness
         max_beads=50,
-        win_reward=5,       # Only winning move gets reward
-        lose_punishment=3,  # Punish fatal move
-        step_reward=0,      # No reward for just surviving
+        win_reward=3,       # Reward winning move
+        lose_punishment=1,  # Light punishment
+        step_reward=0,
     )
 
     engine = Engine(beads=beads, config=config)
@@ -177,14 +176,14 @@ def main():
     # Training phase
     print("Training the agent...")
     wins = 0
-    episodes = 5000
+    episodes = 2000
 
     for i in range(episodes):
         result = play_game(engine)
         if result == "win":
             wins += 1
 
-        if (i + 1) % 1000 == 0:
+        if (i + 1) % 500 == 0:
             print(f"  Episode {i + 1}: Win rate = {wins / (i + 1) * 100:.1f}%")
 
     print(f"\nFinal win rate: {wins / episodes * 100:.1f}%")
