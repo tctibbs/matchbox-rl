@@ -161,7 +161,7 @@ def main():
 
     # Configure learning parameters
     config = LearningConfig(
-        initial_beads=15,   # More randomness = lower starting win rate
+        initial_beads=25,   # High randomness = sub-50% starting win rate
         max_beads=50,
         win_reward=3,
         lose_punishment=1,
@@ -176,7 +176,7 @@ def main():
     # Training phase
     print("Training the agent...")
     wins = 0
-    episodes = 2000
+    episodes = 3000
 
     for i in range(episodes):
         result = play_game(engine)
