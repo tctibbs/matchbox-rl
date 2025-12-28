@@ -2,12 +2,11 @@
 """2D Grid World (Treasure Hunt) example.
 
 The World:
-    XXXXXXX
-    X----TX
-    X-----X
-    X--S--X
-    X-----X
-    XXXXXXX
+    XXXXXX
+    X---TX
+    X-X--X
+    X-S--X
+    XXXXXX
 
 Legend:
     X = Wall (death)
@@ -18,7 +17,7 @@ Legend:
 Actions: UP, DOWN, LEFT, RIGHT
 
 This example demonstrates how matchbox learning discovers
-the optimal path to treasure while avoiding walls.
+the optimal path to treasure while avoiding obstacles.
 """
 import random
 import sys
@@ -28,14 +27,13 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from matchbox import Bead, Engine, LearningConfig
 
-# Grid layout - clearer path from S to T
+# Grid layout with obstacle
 GRID = [
-    "XXXXXXX",
-    "X----TX",
-    "X-----X",
-    "X--S--X",
-    "X-----X",
-    "XXXXXXX",
+    "XXXXXX",
+    "X---TX",
+    "X-X--X",
+    "X-S--X",
+    "XXXXXX",
 ]
 
 # Find key positions
@@ -91,11 +89,13 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
         delta = MOVES[action]
         new_pos = (pos[0] + delta[0], pos[1] + delta[1])
 
-        # Check if hit wall (death)
+        # Check if hit wall (death) - only punish the fatal move
         if is_wall(new_pos):
             if training:
-                engine.train("lose")  # Punish the fatal move only
-            else:
+                # Only punish the last move, not the whole path
+                if engine.history:
+                    state_id, bead = engine.history[-1]
+                    engine.boxes[state_id].update(bead, -engine.config.lose_punishment, engine.config.max_beads)
                 engine.clear_history()
             return "lose"
 
@@ -110,11 +110,8 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
                 engine.clear_history()
             return "win"
 
-    # Timeout
-    if training:
-        engine.train("lose")
-    else:
-        engine.clear_history()
+    # Timeout - just clear history, don't punish
+    engine.clear_history()
     return "lose"
 
 
@@ -155,8 +152,8 @@ def main():
     config = LearningConfig(
         initial_beads=10,
         max_beads=50,
-        win_reward=5,      # Reward all moves in winning path
-        lose_punishment=2,  # Punish all moves in losing path
+        win_reward=10,     # Strong reward for winning path
+        lose_punishment=3,  # Punish fatal move only
     )
 
     engine = Engine(beads=beads, config=config)
@@ -167,14 +164,14 @@ def main():
     # Training phase
     print("Training the agent...")
     wins = 0
-    episodes = 10000
+    episodes = 20000
 
     for i in range(episodes):
         result = play_game(engine)
         if result == "win":
             wins += 1
 
-        if (i + 1) % 2000 == 0:
+        if (i + 1) % 5000 == 0:
             print(f"  Episode {i + 1}: Win rate = {wins / (i + 1) * 100:.1f}%")
 
     print(f"\nFinal win rate: {wins / episodes * 100:.1f}%")
@@ -186,8 +183,8 @@ def main():
 
     key_states = [
         (START, "Start"),
-        ((2, 3), "Mid path"),
-        ((1, 4), "Near treasure"),
+        ((2, 3), "Above obstacle"),
+        ((1, 3), "Near treasure"),
     ]
 
     for pos, label in key_states:
