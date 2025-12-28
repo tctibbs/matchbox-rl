@@ -183,8 +183,8 @@ def main():
 
     key_states = [
         (START, "Start"),
-        ((2, 3), "Above obstacle"),
-        ((1, 3), "Near treasure"),
+        ((3, 4), "On path to treasure"),
+        ((2, 4), "Below treasure"),
     ]
 
     for pos, label in key_states:
