@@ -177,17 +177,46 @@ def main():
     # Training phase
     print("Training the agent...")
     wins = 0
-    episodes = 20000
+    episodes = 5000
 
     for i in range(episodes):
         result = play_game(engine)
         if result == "win":
             wins += 1
 
-        if (i + 1) % 5000 == 0:
+        if (i + 1) % 1000 == 0:
             print(f"  Episode {i + 1}: Win rate = {wins / (i + 1) * 100:.1f}%")
 
     print(f"\nFinal win rate: {wins / episodes * 100:.1f}%")
+
+    # Show example games
+    print("\n" + "=" * 50)
+    print("EXAMPLE GAMES (post-training)")
+    print("=" * 50)
+    for game_num in range(2):
+        print(f"\nGame {game_num + 1}:")
+        pos = START
+        path = [f"  Start {pos}"]
+        for _ in range(20):
+            state_id = f"{pos[0]},{pos[1]}"
+            try:
+                action = engine.get_move(state_id)
+            except RuntimeError:
+                action = random.choice(list(MOVES.keys()))
+            engine.clear_history()
+
+            delta = MOVES[action]
+            new_pos = (pos[0] + delta[0], pos[1] + delta[1])
+
+            if is_wall(new_pos):
+                path.append(f"  → {action} → WALL (lose)")
+                break
+            pos = new_pos
+            if pos == TREASURE:
+                path.append(f"  → {action} → {pos} ★ WIN!")
+                break
+            path.append(f"  → {action} → {pos}")
+        print("\n".join(path))
 
     # Show what the agent learned at key positions
     print("\n" + "=" * 50)
@@ -195,9 +224,8 @@ def main():
     print("=" * 50)
 
     key_states = [
-        (START, "Start"),
-        ((3, 4), "On path to treasure"),
-        ((2, 4), "Below treasure"),
+        (START, "Start (avoids obstacle above)"),
+        ((2, 4), "Below treasure (learned: go UP!)"),
     ]
 
     for pos, label in key_states:
