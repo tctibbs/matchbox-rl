@@ -162,8 +162,8 @@ def main():
     # Configure learning parameters
     config = LearningConfig(
         initial_beads=25,   # High randomness = sub-50% starting win rate
-        max_beads=50,
-        win_reward=3,
+        max_beads=100,      # Room to grow
+        win_reward=5,       # Stronger learning signal
         lose_punishment=1,
         step_reward=0,
     )
@@ -173,49 +173,21 @@ def main():
     # Print the colored grid
     render_grid()
 
-    # Training phase
+    # Training phase with fixed checkpoints
     print("Training the agent...")
     wins = 0
-    episodes = 3000
+    checkpoints = [1000, 2500, 5000, 10000]
+    episodes = checkpoints[-1]
 
     for i in range(episodes):
         result = play_game(engine)
         if result == "win":
             wins += 1
 
-        if (i + 1) % 500 == 0:
-            print(f"  Episode {i + 1}: Win rate = {wins / (i + 1) * 100:.1f}%")
+        if (i + 1) in checkpoints:
+            print(f"  Episode {i + 1:>5}: Win rate = {wins / (i + 1) * 100:.1f}%")
 
     print(f"\nFinal win rate: {wins / episodes * 100:.1f}%")
-
-    # Show example games
-    print("\n" + "=" * 50)
-    print("EXAMPLE GAMES (post-training)")
-    print("=" * 50)
-    for game_num in range(2):
-        print(f"\nGame {game_num + 1}:")
-        pos = START
-        path = [f"  Start {pos}"]
-        for _ in range(20):
-            state_id = f"{pos[0]},{pos[1]}"
-            try:
-                action = engine.get_move(state_id)
-            except RuntimeError:
-                action = random.choice(list(MOVES.keys()))
-            engine.clear_history()
-
-            delta = MOVES[action]
-            new_pos = (pos[0] + delta[0], pos[1] + delta[1])
-
-            if is_wall(new_pos):
-                path.append(f"  → {action} → WALL (lose)")
-                break
-            pos = new_pos
-            if pos == TREASURE:
-                path.append(f"  → {action} → {pos} ★ WIN!")
-                break
-            path.append(f"  → {action} → {pos}")
-        print("\n".join(path))
 
     # Show what the agent learned at key positions
     print("\n" + "=" * 50)
