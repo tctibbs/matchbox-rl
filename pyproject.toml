@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "matchbox-rl"
-version = "0.1.0"
+version = "1.0.0"
 description = "A tangible Reinforcement Learning engine with Matchboxes and colored Beads"
 readme = "README.md"
 license = {text = "MIT"}
