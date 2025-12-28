@@ -88,33 +88,50 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
         except RuntimeError:
             # Matchbox empty - pick randomly
             action = random.choice(list(MOVES.keys()))
+            engine.clear_history()  # No move to train
+            # Still need to simulate the move
+            delta = MOVES[action]
+            new_pos = (pos[0] + delta[0], pos[1] + delta[1])
+            if is_wall(new_pos):
+                return "lose"
+            pos = new_pos
+            steps += 1
+            if pos == TREASURE:
+                return "win"
+            continue
 
         # Calculate new position
         delta = MOVES[action]
         new_pos = (pos[0] + delta[0], pos[1] + delta[1])
 
-        # Check if hit wall (death)
+        # Check if hit wall (death) - train immediately
         if is_wall(new_pos):
-            result = "lose"
-            break
+            if training:
+                engine.train("lose")
+            else:
+                engine.clear_history()
+            return "lose"
 
         pos = new_pos
         steps += 1
 
-        # Check if reached treasure (win)
+        # Check if reached treasure (win) - train immediately
         if pos == TREASURE:
-            result = "win"
-            break
-    else:
-        # Timeout
-        result = "lose"
+            if training:
+                engine.train("win")
+            else:
+                engine.clear_history()
+            return "win"
 
-    if training:
-        engine.train(result)
-    else:
-        engine.clear_history()
+        # Survived this step - train immediately
+        if training:
+            engine.train("step")
+        else:
+            engine.clear_history()
 
-    return result
+    # Timeout - treat as lose (but no move to punish since we cleared history)
+    engine.clear_history()
+    return "lose"
 
 
 def main():
@@ -127,11 +144,13 @@ def main():
     ]
 
     # Configure learning parameters
+    # Step-by-step rewards: +1 survive, +2 win, -2 death
     config = LearningConfig(
         initial_beads=10,
         max_beads=30,
-        win_reward=3,
-        lose_punishment=1,
+        win_reward=2,
+        lose_punishment=2,
+        step_reward=1,
     )
 
     engine = Engine(beads=beads, config=config)

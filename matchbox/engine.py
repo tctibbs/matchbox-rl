@@ -62,12 +62,13 @@ class Engine:
         Updates all matchboxes visited during this episode, then clears history.
 
         Args:
-            result: One of 'win', 'draw', or 'lose'.
+            result: One of 'win', 'draw', 'lose', or 'step'.
         """
         rewards = {
             "win": self.config.win_reward,
             "draw": self.config.draw_reward,
             "lose": -self.config.lose_punishment,
+            "step": self.config.step_reward,
         }
         change = rewards.get(result, 0)
 
