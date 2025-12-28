@@ -3,15 +3,14 @@
 
 The World:
     XXXXXXX
-    X---XTX
+    X----TX
     X-----X
     X--S--X
-    X--X--X
     X-----X
     XXXXXXX
 
 Legend:
-    X = Wall/Death (outer edge + internal obstacles)
+    X = Wall (death)
     T = Treasure (win)
     S = Start position
     - = Walkable
@@ -29,13 +28,12 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from matchbox import Bead, Engine, LearningConfig
 
-# Grid layout
+# Grid layout - clearer path from S to T
 GRID = [
     "XXXXXXX",
-    "X---XTX",
+    "X----TX",
     "X-----X",
     "X--S--X",
-    "X--X--X",
     "X-----X",
     "XXXXXXX",
 ]
@@ -88,26 +86,15 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
         except RuntimeError:
             # Matchbox empty - pick randomly
             action = random.choice(list(MOVES.keys()))
-            engine.clear_history()  # No move to train
-            # Still need to simulate the move
-            delta = MOVES[action]
-            new_pos = (pos[0] + delta[0], pos[1] + delta[1])
-            if is_wall(new_pos):
-                return "lose"
-            pos = new_pos
-            steps += 1
-            if pos == TREASURE:
-                return "win"
-            continue
 
         # Calculate new position
         delta = MOVES[action]
         new_pos = (pos[0] + delta[0], pos[1] + delta[1])
 
-        # Check if hit wall (death) - train immediately
+        # Check if hit wall (death)
         if is_wall(new_pos):
             if training:
-                engine.train("lose")
+                engine.train("lose")  # Punish the fatal move only
             else:
                 engine.clear_history()
             return "lose"
@@ -115,23 +102,44 @@ def play_game(engine: Engine, training: bool = True, max_steps: int = 50) -> str
         pos = new_pos
         steps += 1
 
-        # Check if reached treasure (win) - train immediately
+        # Check if reached treasure (win) - reward ALL moves in episode
         if pos == TREASURE:
             if training:
-                engine.train("win")
+                engine.train("win")  # Reward all moves that led to victory
             else:
                 engine.clear_history()
             return "win"
 
-        # Survived this step - train immediately
-        if training:
-            engine.train("step")
-        else:
-            engine.clear_history()
-
-    # Timeout - treat as lose (but no move to punish since we cleared history)
-    engine.clear_history()
+    # Timeout
+    if training:
+        engine.train("lose")
+    else:
+        engine.clear_history()
     return "lose"
+
+
+def render_grid():
+    """Render the grid with colors."""
+    RESET = "\033[0m"
+    RED = "\033[91m"
+    GREEN = "\033[92m"
+    YELLOW = "\033[93m"
+    GRAY = "\033[90m"
+
+    print("Grid World:")
+    for row in GRID:
+        line = "  "
+        for cell in row:
+            if cell == "X":
+                line += f"{RED}█{RESET}"
+            elif cell == "S":
+                line += f"{GREEN}S{RESET}"
+            elif cell == "T":
+                line += f"{YELLOW}★{RESET}"
+            else:
+                line += f"{GRAY}·{RESET}"
+        print(line)
+    print()
 
 
 def main():
@@ -144,34 +152,29 @@ def main():
     ]
 
     # Configure learning parameters
-    # Step-by-step rewards: +1 survive, +2 win, -2 death
     config = LearningConfig(
         initial_beads=10,
-        max_beads=30,
-        win_reward=2,
-        lose_punishment=2,
-        step_reward=1,
+        max_beads=50,
+        win_reward=5,      # Reward all moves in winning path
+        lose_punishment=2,  # Punish all moves in losing path
     )
 
     engine = Engine(beads=beads, config=config)
 
-    # Print the grid
-    print("Grid World:")
-    for row in GRID:
-        print(f"  {row}")
-    print()
+    # Print the colored grid
+    render_grid()
 
     # Training phase
     print("Training the agent...")
     wins = 0
-    episodes = 1000
+    episodes = 10000
 
     for i in range(episodes):
         result = play_game(engine)
         if result == "win":
             wins += 1
 
-        if (i + 1) % 200 == 0:
+        if (i + 1) % 2000 == 0:
             print(f"  Episode {i + 1}: Win rate = {wins / (i + 1) * 100:.1f}%")
 
     print(f"\nFinal win rate: {wins / episodes * 100:.1f}%")
@@ -182,9 +185,9 @@ def main():
     print("=" * 50)
 
     key_states = [
-        (START, "Start (3,3)"),
-        ((1, 3), "Near wall (1,3)"),
-        ((1, 4), "Near treasure (1,4)"),
+        (START, "Start"),
+        ((2, 3), "Mid path"),
+        ((1, 4), "Near treasure"),
     ]
 
     for pos, label in key_states:
