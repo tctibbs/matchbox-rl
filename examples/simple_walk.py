@@ -161,10 +161,10 @@ def main():
 
     # Configure learning parameters
     config = LearningConfig(
-        initial_beads=8,    # Start with more randomness
+        initial_beads=15,   # More randomness = lower starting win rate
         max_beads=50,
-        win_reward=3,       # Reward winning move
-        lose_punishment=1,  # Light punishment
+        win_reward=3,
+        lose_punishment=1,
         step_reward=0,
     )
 
